@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisador de Segurança de Código</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #1e1e24; color: #fff; margin: 40px; }
+        .container { max-width: 800px; margin: auto; background: #2a2a35; padding: 20px; border-radius: 8px; box-shadow: 0px 4px 10px rgba(0,0,0,0.3); }
+        h1 { color: #ff4757; }
+        textarea { width: 100%; height: 200px; background: #1e1e24; color: #00ff00; border: 1px solid #444; border-radius: 4px; padding: 10px; font-family: monospace; resize: vertical; box-sizing: border-box; }
+        input[type="file"] { margin: 15px 0; display: block; }
+        button { background: #ff4757; color: white; border: none; padding: 12px 20px; border-radius: 4px; cursor: pointer; font-size: 16px; width: 100%; font-weight: bold;}
+        button:hover { background: #ff6b81; }
+        .resultado { margin-top: 30px; padding: 15px; border-radius: 4px; display: none; }
+        .seguro { background: #2ed573; color: #fff; padding: 10px; border-radius: 4px; }
+        .perigo { background: #ff4757; color: #fff; padding: 10px; border-radius: 4px; margin-bottom: 10px; }
+        .alerta-item { background: #38384a; border-left: 5px solid #ff4757; padding: 10px; margin: 10px 0; }
+        code { background: #1e1e24; padding: 2px 6px; color: #eccc68; font-family: monospace; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Analisador de Código Oculto / Logs</h1>
+    <p>Cole o código/log suspeito abaixo ou envie o arquivo para verificar assinaturas de trapaças conhecidas.</p>
+    
+    <textarea id="codigo_texto" placeholder="Cole o código ou log aqui..."></textarea>
+    
+    <label for="arquivo_upload"><strong>Ou envie um arquivo (.txt, .lua, .cpp, etc):</strong></label>
+    <input type="file" id="arquivo_upload">
+    
+    <button onclick="iniciarVarredura()">Iniciar Varredura</button>
+
+    <div id="resultado_box" class="resultado">
+        <h2>Resultado da Análise:</h2>
+        <div id="status_msg"></div>
+        <div id="lista_alertas"></div>
+    </div>
+</div>
+
+<script>
+// Dicionário de termos suspeitos atualizado
+const TERMOS_SUSPEITOS = {
+    "VirtualAlloc": "Tentativa de alocação de memória (Injeção de Código).",
+    "WriteProcessMemory": "Escrita direta na memória de processos ativos.",
+    "OpenProcess": "Abertura de processos internos para manipulação.",
+    "CreateRemoteThread": "Criação de threads em processos externos (Injeção).",
+    "Hook": "Interceptação ou desvio de funções nativas do jogo/sistema.",
+    "os.execute": "Execução de comandos do sistema operacional (Scripts Lua).",
+    "loadstring": "Execução oculta de códigos criptografados/ofuscados.",
+    "bypass": "Termo ligado a trapaças que tentam desativar sistemas de segurança.",
+    "esign": "Menção ou rastro do assinador de IPAs/Sideload ESign.",
+    "scarlet": "Rastro ou referência ao instalador Scarlet."
+};
+
+function iniciarVarredura() {
+    const texto = document.getElementById('codigo_texto').value;
+    const arquivoInput = document.getElementById('arquivo_upload');
+    
+    // Se o usuário colocou um arquivo, lê o arquivo primeiro
+    if (arquivoInput.files.length > 0) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            analisarConteudo(e.target.result);
+        };
+        reader.readAsText(arquivoInput.files[0]);
+    } else {
+        analisarConteudo(texto);
+    }
+}
+
+function analisarConteudo(conteudo) {
+    const linhas = conteudo.split('\n');
+    const alertas = [];
+    
+    for (let i = 0; i < linhas.length; i++) {
+        const linha = linhas[i];
+        
+        for (const [termo, desc] of Object.entries(TERMOS_SUSPEITOS)) {
+            // Expressão regular simples para achar a palavra exata ignorando maiúsculas
+            const regex = new RegExp('\\b' + termo + '\\b', 'i');
+            if (regex.test(linha)) {
+                alertas.push({
+                    termo: termo,
+                    descricao: desc,
+                    linha: i + 1,
+                    trecho: linha.trim()
+                });
+            }
+        }
+    }
+    
+    exibirResultados(alertas);
+}
+
+function exibirResultados(alertas) {
+    const box = document.getElementById('resultado_box');
+    const statusMsg = document.getElementById('status_msg');
+    const lista = document.getElementById('lista_alertas');
+    
+    box.style.display = "block";
+    lista.innerHTML = ""; // Limpa resultados anteriores
+    
+    if (alertas.length > 0) {
+        statusMsg.className = "perigo";
+        statusMsg.innerText = "Atenção: Foram encontrados padrões suspeitos no arquivo!";
+        
+        alertas.forEach(alerta => {
+            const item = document.createElement('div');
+            item.className = "alerta-item";
+            item.innerHTML = `
+                <strong>Linha ${alerta.linha}:</strong> Termo detectado: <code>${alerta.termo}</code> <br>
+                <small><em>Descrição: ${alerta.descricao}</em></small> <br>
+                <small>Trecho do log: <code>${alerta.trecho}</code></small>
+            `;
+            lista.appendChild(item);
+        });
+    } else {
+        statusMsg.className = "seguro";
+        statusMsg.innerText = "Nenhum padrão conhecido de hack ou instalador flagrado nesta varredura.";
+    }
+}
+</script>
+
+</body>
+</html>
